@@ -1,0 +1,104 @@
+# ============================================
+# Node.js
+# ============================================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+.pnpm-store/
+
+# ============================================
+# Ambiente e segredos (NUNCA commitar)
+# ============================================
+.env
+.env.local
+.env.*.local
+.env.development
+.env.production
+*.pem
+*.key
+*.crt
+
+# ============================================
+# Logs
+# ============================================
+logs/
+*.log
+npm-debug.log*
+pm2-*.log
+.pm2/
+
+# ============================================
+# Áudios gravados (resultado de execução)
+# ============================================
+*.mp3
+*.wav
+*.ogg
+*.m4a
+*.opus
+*.flac
+*.aac
+recordings/
+audio/
+gravacoes/
+temp/
+tmp/
+
+# ============================================
+# Build / dist
+# ============================================
+dist/
+build/
+out/
+*.tsbuildinfo
+
+# ============================================
+# Sistema Operacional
+# ============================================
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+# ============================================
+# IDEs e editores
+# ============================================
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json.example
+.idea/
+*.swp
+*.swo
+*~
+.project
+.classpath
+.settings/
+
+# ============================================
+# Cache de ferramentas
+# ============================================
+.cache/
+.parcel-cache/
+.eslintcache
+.stylelintcache
+.npm/
+.yarn/
+
+# ============================================
+# Testes / cobertura
+# ============================================
+coverage/
+.nyc_output/
+
+# ============================================
+# Bancos de dados locais (se houver futuro)
+# ============================================
+*.sqlite
+*.sqlite3
+*.db
