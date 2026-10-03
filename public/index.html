@@ -47,11 +47,18 @@
         <input id="folder" type="text" readonly
                class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"
                placeholder="Nenhuma pasta escolhida..." />
+        <button id="btnUseFolder"
+                class="hidden px-4 py-2 bg-emerald-700 hover:bg-emerald-600 rounded-lg text-sm transition">
+          ✅ Usar
+        </button>
         <button id="btnChooseFolder"
                 class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm transition">
           📁 Escolher
         </button>
       </div>
+      <p class="text-xs text-slate-500 mt-1">
+        A pasta escolhida é lembrada nas próximas sessões.
+      </p>
     </div>
   </section>
 
@@ -114,8 +121,45 @@ let recording = false;
 let currentBlob = null;
 let currentFileName = null;
 let folderHandle = null;
+let pendingHandle = null;   // handle salvo aguardando confirmação do usuário
 
 const $ = (id) => document.getElementById(id);
+
+// ============================================================
+// IndexedDB — persistência do folderHandle
+// ============================================================
+function idbOpen() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open("audio-recorder", 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains("handles")) {
+        req.result.createObjectStore("handles");
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbSet(key, value) {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("handles", "readwrite");
+    tx.objectStore("handles").put(value, key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function idbGet(key) {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("handles", "readonly");
+    const req = tx.objectStore("handles").get(key);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
 
 // ============================================================
 // Escolher pasta
@@ -126,10 +170,65 @@ $("btnChooseFolder").onclick = async () => {
     return;
   }
   try {
-    folderHandle = await window.showDirectoryPicker({ mode: "readwrite" });
-    $("folder").value = folderHandle.name;
+    const handle = await window.showDirectoryPicker({
+      mode: "readwrite",
+      id: "audio-default",
+      startIn: "music",
+    });
+    folderHandle = handle;
+    $("folder").value = handle.name;
+    $("btnUseFolder").classList.add("hidden");
+    pendingHandle = null;
+    await idbSet("folderHandle", handle);
   } catch (e) {
     // usuário cancelou
+  }
+};
+
+// ============================================================
+// Restaurar pasta salva
+// ============================================================
+async function restoreFolder() {
+  if (!("showDirectoryPicker" in window)) return;
+
+  try {
+    const handle = await idbGet("folderHandle");
+    if (!handle) return;
+
+    const perm = await handle.queryPermission({ mode: "readwrite" });
+
+    if (perm === "granted") {
+      folderHandle = handle;
+      $("folder").value = handle.name;
+      $("btnUseFolder").classList.add("hidden");
+    } else {
+      // Chrome exige clique do usuário para re-conceder permissão
+      pendingHandle = handle;
+      $("folder").value = handle.name + " (clique em Usar)";
+      $("btnUseFolder").classList.remove("hidden");
+    }
+  } catch (e) {
+    console.error("Erro ao restaurar pasta:", e);
+  }
+}
+
+// ============================================================
+// Reativar pasta salva
+// ============================================================
+$("btnUseFolder").onclick = async () => {
+  if (!pendingHandle) return;
+  try {
+    const perm = await pendingHandle.requestPermission({ mode: "readwrite" });
+    if (perm === "granted") {
+      folderHandle = pendingHandle;
+      $("folder").value = pendingHandle.name;
+      $("btnUseFolder").classList.add("hidden");
+      pendingHandle = null;
+    } else {
+      alert("Permissão negada. Clique em 'Escolher' para selecionar novamente.");
+    }
+  } catch (e) {
+    alert("Erro ao reativar pasta: " + e.message);
   }
 };
 
@@ -218,7 +317,7 @@ function stopAllStreams() {
 }
 
 // ============================================================
-// Salvar na pasta
+// Salvar na pasta escolhida
 // ============================================================
 async function saveToFolder(blob, fileName) {
   try {
@@ -337,6 +436,10 @@ window.addEventListener("beforeunload", (e) => {
   }
 });
 
+// ============================================================
+// Boot
+// ============================================================
+restoreFolder();
 updateUI();
 </script>
 </body>
