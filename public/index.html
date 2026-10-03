@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Gravador de Áudio — Linux</title>
+<title>Gravador de Áudio — Servidor</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <style>
   .rec-pulse { animation: pulse 1s infinite; }
@@ -24,6 +24,12 @@
     </h1>
     <span id="statusBadge" class="text-sm px-3 py-1 rounded-full bg-slate-800 text-slate-300">Parado</span>
   </header>
+
+  <!-- Info do servidor -->
+  <section class="bg-slate-900 rounded-2xl p-4 border border-slate-800 flex items-center gap-3 text-sm">
+    <span class="text-slate-400">📁 Pasta no servidor:</span>
+    <code id="recordingsDir" class="text-emerald-400 font-mono">carregando...</code>
+  </section>
 
   <!-- Configuração -->
   <section class="bg-slate-900 rounded-2xl p-5 border border-slate-800 space-y-4">
@@ -56,23 +62,6 @@
         </select>
       </div>
     </div>
-
-    <div>
-      <label class="text-sm text-slate-400">Pasta de destino</label>
-      <div class="flex gap-2 mt-1">
-        <input id="folder" type="text" readonly
-               class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"
-               placeholder="Escolha uma pasta..." />
-        <button id="btnBrowseFolder"
-                class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm transition">
-          📁 Escolher
-        </button>
-        <button id="btnOpenFolder"
-                class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm transition">
-          ↗️ Abrir
-        </button>
-      </div>
-    </div>
   </section>
 
   <!-- Controles de gravação -->
@@ -95,9 +84,9 @@
         class="px-5 py-3 bg-amber-600 hover:bg-amber-500 rounded-xl font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed">
         🗑️ Delete
       </button>
-      <button id="btnSave" disabled
+      <button id="btnDownload" disabled
         class="px-5 py-3 bg-blue-600 hover:bg-blue-500 rounded-xl font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed">
-        💾 Save
+        ⬇️ Download
       </button>
     </div>
 
@@ -111,51 +100,47 @@
     <p id="currentFile" class="text-xs text-slate-500 mt-2">Nenhum áudio carregado</p>
   </section>
 
-  <!-- Browser de arquivos -->
+  <!-- Lista de gravações no servidor -->
   <section class="bg-slate-900 rounded-2xl p-5 border border-slate-800">
-    <h2 class="text-lg font-semibold mb-3">4. Carregar áudio (.mp3, .wav, .ogg, .m4a...)</h2>
-    <div class="flex gap-2 mb-3">
-      <input id="browsePath" type="text"
-             class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"
-             placeholder="/home/usuario/Music" />
-      <button id="btnBrowseGo"
-              class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm">Ir</button>
-      <button id="btnBrowseUp"
-              class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm">⬆️</button>
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-lg font-semibold">4. Gravações no servidor</h2>
+      <button id="btnRefreshList"
+        class="px-3 py-1 text-sm bg-slate-700 hover:bg-slate-600 rounded-lg transition">
+        🔄 Atualizar
+      </button>
     </div>
-    <div id="fileList" class="max-h-64 overflow-y-auto border border-slate-800 rounded-lg divide-y divide-slate-800">
-      <p class="p-3 text-sm text-slate-500">Digite um caminho ou clique em ⬆️ para começar em ~</p>
+    <div id="serverList"
+         class="max-h-80 overflow-y-auto border border-slate-800 rounded-lg divide-y divide-slate-800">
+      <p class="p-3 text-sm text-slate-500">Carregando...</p>
     </div>
   </section>
-</div>
 
-<!-- Modal de seleção de pasta -->
-<div id="folderModal" class="fixed inset-0 bg-black/70 hidden items-center justify-center p-4 z-50">
-  <div class="bg-slate-900 rounded-2xl border border-slate-700 w-full max-w-2xl max-h-[80vh] flex flex-col">
-    <div class="p-4 border-b border-slate-800 flex items-center gap-2">
-      <input id="modalPath" type="text"
-             class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
-      <button id="modalUp" class="px-3 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm">⬆️</button>
-    </div>
-    <div id="modalList" class="flex-1 overflow-y-auto p-2 space-y-1"></div>
-    <div class="p-4 border-t border-slate-800 flex justify-end gap-2">
-      <button id="modalCancel" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm">Cancelar</button>
-      <button id="modalSelect" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded-lg text-sm font-semibold">Selecionar esta pasta</button>
-    </div>
-  </div>
 </div>
 
 <script>
-// ============ Estado ============
+// ============================================================
+// Estado
+// ============================================================
 let recording = false;
 let timerInterval = null;
 let seconds = 0;
-let currentOutputPath = null;   // caminho do arquivo gravado
-let loadedFromBrowser = null;   // caminho do arquivo carregado no player
+let currentOutputPath = null;   // arquivo selecionado (gravado ou da lista)
 
 const $ = (id) => document.getElementById(id);
 
-// ============ Init ============
+// ============================================================
+// Init
+// ============================================================
+async function loadConfig() {
+  try {
+    const res = await fetch("/api/config");
+    const cfg = await res.json();
+    $("recordingsDir").textContent = cfg.recordingsDir;
+  } catch (e) {
+    $("recordingsDir").textContent = "erro ao carregar";
+  }
+}
+
 async function loadDevices() {
   const res = await fetch("/api/devices");
   const devices = await res.json();
@@ -173,9 +158,11 @@ async function loadDevices() {
     else inputSel.appendChild(opt);
   });
 
-  // Auto-seleciona o primeiro monitor
   const firstMonitor = devices.find((d) => d.isMonitor);
   if (firstMonitor) monitorSel.value = firstMonitor.name;
+
+  const firstInput = devices.find((d) => d.isInput);
+  if (firstInput) inputSel.value = firstInput.name;
 }
 
 async function refreshStatus() {
@@ -193,23 +180,25 @@ function updateUI() {
     ? "text-sm px-3 py-1 rounded-full bg-red-900 text-red-300 rec-pulse"
     : "text-sm px-3 py-1 rounded-full bg-slate-800 text-slate-300";
 
-  const hasFile = !!currentOutputPath || !!loadedFromBrowser;
+  const hasFile = !!currentOutputPath;
   $("btnPlay").disabled = recording || !hasFile;
-  $("btnDelete").disabled = recording || !currentOutputPath;
-  $("btnSave").disabled = recording || (!loadedFromBrowser && !currentOutputPath);
+  $("btnDelete").disabled = recording || !hasFile;
+  $("btnDownload").disabled = recording || !hasFile;
 }
 
-// ============ REC ============
+// ============================================================
+// REC
+// ============================================================
 $("btnRec").onclick = async () => {
   const body = {
     monitorDevice: $("monitorDevice").value,
     inputDevice: $("inputDevice").value,
-    folder: $("folder").value,
     name: $("fileName").value,
     format: $("format").value,
   };
-  if (!body.folder) return alert("Escolha uma pasta de destino primeiro.");
-  if (!body.monitorDevice || !body.inputDevice) return alert("Selecione monitor e microfone.");
+  if (!body.monitorDevice || !body.inputDevice) {
+    return alert("Selecione monitor e microfone.");
+  }
 
   const res = await fetch("/api/start", {
     method: "POST",
@@ -220,52 +209,65 @@ $("btnRec").onclick = async () => {
   if (data.error) return alert(data.error);
 
   currentOutputPath = data.output;
-  loadedFromBrowser = null;
   startTimer();
   await refreshStatus();
 };
 
-// ============ STOP ============
+// ============================================================
+// STOP
+// ============================================================
 $("btnStop").onclick = async () => {
   await fetch("/api/stop", { method: "POST" });
   stopTimer();
   await refreshStatus();
+
   if (currentOutputPath) {
     $("player").src = `/api/file?path=${encodeURIComponent(currentOutputPath)}`;
-    $("currentFile").textContent = `Gravação: ${currentOutputPath}`;
+    $("currentFile").textContent = `Gravação: ${currentOutputPath.split("/").pop()}`;
   }
+  await loadServerList();
+  updateUI();
 };
 
-// ============ PLAY ============
+// ============================================================
+// PLAY
+// ============================================================
 $("btnPlay").onclick = () => {
   const p = $("player");
+  if (!p.src) return;
   if (p.paused) p.play(); else p.pause();
 };
 
-// ============ DELETE ============
+// ============================================================
+// DELETE
+// ============================================================
 $("btnDelete").onclick = async () => {
   if (!currentOutputPath) return;
-  if (!confirm(`Excluir ${currentOutputPath}?`)) return;
+  if (!confirm(`Excluir ${currentOutputPath.split("/").pop()}?`)) return;
+
   await fetch(`/api/file?path=${encodeURIComponent(currentOutputPath)}`, { method: "DELETE" });
   currentOutputPath = null;
   $("player").src = "";
   $("currentFile").textContent = "Nenhum áudio carregado";
   updateUI();
+  await loadServerList();
 };
 
-// ============ SAVE ============
-$("btnSave").onclick = async () => {
-  const path = currentOutputPath || loadedFromBrowser;
-  if (!path) return;
-  if (!confirm(`O arquivo já está salvo em:\n${path}\n\nDeseja abrir a pasta?`)) return;
-  await fetch("/api/open-folder", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ folder: path.substring(0, path.lastIndexOf("/")) }),
-  });
+// ============================================================
+// DOWNLOAD
+// ============================================================
+$("btnDownload").onclick = () => {
+  if (!currentOutputPath) return;
+  const name = currentOutputPath.split("/").pop();
+  const a = document.createElement("a");
+  a.href = `/api/download?path=${encodeURIComponent(currentOutputPath)}`;
+  a.download = name;
+  a.click();
 };
 
-// ============ Timer ============
+// ============================================================
+// Timer
+// ============================================================
 function startTimer() {
   seconds = 0;
   $("timer").textContent = "00:00:00";
@@ -277,107 +279,93 @@ function startTimer() {
     $("timer").textContent = `${h}:${m}:${s}`;
   }, 1000);
 }
+
 function stopTimer() {
   clearInterval(timerInterval);
   timerInterval = null;
 }
 
-// ============ Modal de pasta ============
-let modalCwd = null;
-
-$("btnBrowseFolder").onclick = () => openModal();
-$("modalCancel").onclick = () => $("folderModal").classList.add("hidden");
-$("modalUp").onclick = () => loadModal($("modalPath").value.split("/").slice(0, -1).join("/") || "/");
-$("modalSelect").onclick = () => {
-  $("folder").value = modalCwd;
-  $("folderModal").classList.add("hidden");
-  updateUI();
-};
-
-async function openModal(start = null) {
-  $("folderModal").classList.remove("hidden");
-  $("folderModal").classList.add("flex");
-  await loadModal(start);
-}
-
-async function loadModal(dir) {
-  const url = dir ? `/api/browse?dir=${encodeURIComponent(dir)}` : "/api/browse";
-  const res = await fetch(url);
-  const data = await res.json();
-  if (data.error) return alert(data.error);
-
-  modalCwd = data.cwd;
-  $("modalPath").value = data.cwd;
-
-  const list = $("modalList");
+// ============================================================
+// Lista de gravações no servidor
+// ============================================================
+async function loadServerList() {
+  const res = await fetch("/api/recordings");
+  const files = await res.json();
+  const list = $("serverList");
   list.innerHTML = "";
 
-  data.dirs.forEach((d) => {
-    const row = document.createElement("div");
-    row.className = "flex items-center gap-2 p-2 rounded hover:bg-slate-800 cursor-pointer text-sm";
-    row.innerHTML = `<span>📁</span><span class="flex-1 truncate">${d.name}</span>`;
-    row.onclick = () => loadModal(d.path);
-    list.appendChild(row);
-  });
-
-  if (data.dirs.length === 0) {
-    const p = document.createElement("p");
-    p.className = "p-3 text-sm text-slate-500";
-    p.textContent = "Nenhuma subpasta.";
-    list.appendChild(p);
+  if (!files.length) {
+    list.innerHTML = `<p class="p-3 text-sm text-slate-500">Nenhuma gravação ainda.</p>`;
+    return;
   }
-}
 
-// ============ Browser de áudio ============
-$("btnBrowseGo").onclick = () => loadBrowser($("browsePath").value);
-$("btnBrowseUp").onclick = async () => {
-  const res = await fetch(`/api/browse?dir=${encodeURIComponent($("browsePath").value)}`);
-  const data = await res.json();
-  if (data.parent) loadBrowser(data.parent);
-};
+  files.forEach((f) => {
+    const sizeMB = (f.size / 1024 / 1024).toFixed(1);
+    const date = new Date(f.mtime).toLocaleString("pt-BR");
 
-async function loadBrowser(dir) {
-  const res = await fetch(`/api/browse?dir=${encodeURIComponent(dir)}`);
-  const data = await res.json();
-  if (data.error) return alert(data.error);
-
-  $("browsePath").value = data.cwd;
-  const list = $("fileList");
-  list.innerHTML = "";
-
-  data.dirs.forEach((d) => {
     const row = document.createElement("div");
-    row.className = "flex items-center gap-2 p-2 cursor-pointer hover:bg-slate-800 text-sm";
-    row.innerHTML = `<span>📁</span><span class="flex-1 truncate">${d.name}</span>`;
-    row.onclick = () => loadBrowser(d.path);
-    list.appendChild(row);
-  });
+    row.className = "flex items-center gap-3 p-3 hover:bg-slate-800/60 text-sm";
 
-  data.files.forEach((f) => {
-    const row = document.createElement("div");
-    row.className = "flex items-center gap-2 p-2 cursor-pointer hover:bg-slate-800 text-sm";
-    row.innerHTML = `<span>🎵</span><span class="flex-1 truncate">${f.name}</span>`;
-    row.onclick = () => {
-      loadedFromBrowser = f.path;
-      currentOutputPath = null;
+    const info = document.createElement("div");
+    info.className = "flex-1 min-w-0";
+    info.innerHTML = `
+      <div class="truncate font-medium">${f.name}</div>
+      <div class="text-xs text-slate-500">${date} • ${sizeMB} MB</div>
+    `;
+
+    const btnPlay = document.createElement("button");
+    btnPlay.className = "px-3 py-1 bg-emerald-700 hover:bg-emerald-600 rounded text-xs transition";
+    btnPlay.textContent = "▶ Tocar";
+    btnPlay.onclick = () => {
+      currentOutputPath = f.path;
       $("player").src = `/api/file?path=${encodeURIComponent(f.path)}`;
-      $("currentFile").textContent = `Carregado: ${f.path}`;
+      $("currentFile").textContent = `Tocando: ${f.name}`;
       updateUI();
     };
+
+    const btnDown = document.createElement("button");
+    btnDown.className = "px-3 py-1 bg-blue-700 hover:bg-blue-600 rounded text-xs transition";
+    btnDown.textContent = "⬇ Baixar";
+    btnDown.onclick = () => {
+      const a = document.createElement("a");
+      a.href = `/api/download?path=${encodeURIComponent(f.path)}`;
+      a.download = f.name;
+      a.click();
+    };
+
+    const btnDel = document.createElement("button");
+    btnDel.className = "px-3 py-1 bg-amber-700 hover:bg-amber-600 rounded text-xs transition";
+    btnDel.textContent = "🗑";
+    btnDel.onclick = async () => {
+      if (!confirm(`Excluir ${f.name}?`)) return;
+      await fetch(`/api/file?path=${encodeURIComponent(f.path)}`, { method: "DELETE" });
+      if (currentOutputPath === f.path) {
+        currentOutputPath = null;
+        $("player").src = "";
+        $("currentFile").textContent = "Nenhum áudio carregado";
+        updateUI();
+      }
+      await loadServerList();
+    };
+
+    row.appendChild(info);
+    row.appendChild(btnPlay);
+    row.appendChild(btnDown);
+    row.appendChild(btnDel);
     list.appendChild(row);
   });
-
-  if (!data.dirs.length && !data.files.length) {
-    list.innerHTML = `<p class="p-3 text-sm text-slate-500">Pasta vazia.</p>`;
-  }
 }
 
-// ============ Boot ============
+$("btnRefreshList").onclick = loadServerList;
+
+// ============================================================
+// Boot
+// ============================================================
 (async () => {
+  await loadConfig();
   await loadDevices();
   await refreshStatus();
-  // Carrega home como default do browser
-  loadBrowser("~");
+  await loadServerList();
 })();
 </script>
 </body>
