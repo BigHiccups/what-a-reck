@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Gravador de Áudio — Servidor</title>
+<title>Gravador de Áudio — Cliente</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <style>
   .rec-pulse { animation: pulse 1s infinite; }
@@ -25,26 +25,16 @@
     <span id="statusBadge" class="text-sm px-3 py-1 rounded-full bg-slate-800 text-slate-300">Parado</span>
   </header>
 
-  <!-- Info do servidor -->
-  <section class="bg-slate-900 rounded-2xl p-4 border border-slate-800 flex items-center gap-3 text-sm">
-    <span class="text-slate-400">📁 Pasta no servidor:</span>
-    <code id="recordingsDir" class="text-emerald-400 font-mono">carregando...</code>
-  </section>
+  <!-- Aviso de navegador -->
+  <div id="browserWarning"
+       class="hidden bg-amber-900/40 border border-amber-700 text-amber-200 rounded-2xl p-4 text-sm">
+    ⚠️ Seu navegador não suporta a <strong>File System Access API</strong>. Use Chrome, Edge ou Opera no desktop
+    para salvar direto na pasta escolhida. Sem isso, o áudio será baixado na pasta de downloads padrão.
+  </div>
 
   <!-- Configuração -->
   <section class="bg-slate-900 rounded-2xl p-5 border border-slate-800 space-y-4">
     <h2 class="text-lg font-semibold">1. Configuração</h2>
-
-    <div class="grid md:grid-cols-2 gap-4">
-      <div>
-        <label class="text-sm text-slate-400">Áudio do sistema (monitor)</label>
-        <select id="monitorDevice" class="w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select>
-      </div>
-      <div>
-        <label class="text-sm text-slate-400">Microfone</label>
-        <select id="inputDevice" class="w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select>
-      </div>
-    </div>
 
     <div class="grid md:grid-cols-2 gap-4">
       <div>
@@ -56,15 +46,30 @@
       <div>
         <label class="text-sm text-slate-400">Formato</label>
         <select id="format" class="w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm">
-          <option value="mp3">MP3 (192k)</option>
-          <option value="wav">WAV</option>
-          <option value="opus">OPUS (128k)</option>
+          <option value="webm">WebM/Opus (recomendado)</option>
+          <option value="ogg">OGG/Opus</option>
         </select>
       </div>
     </div>
+
+    <div>
+      <label class="text-sm text-slate-400">Pasta de destino (no seu computador)</label>
+      <div class="flex gap-2 mt-1">
+        <input id="folder" type="text" readonly
+               class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"
+               placeholder="Nenhuma pasta escolhida..." />
+        <button id="btnChooseFolder"
+                class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm transition">
+          📁 Escolher Pasta
+        </button>
+      </div>
+      <p class="text-xs text-slate-500 mt-1">
+        Dica: use a <strong>File System Access API</strong>. O arquivo é gravado direto na pasta, sem download.
+      </p>
+    </div>
   </section>
 
-  <!-- Controles de gravação -->
+  <!-- Controles -->
   <section class="bg-slate-900 rounded-2xl p-5 border border-slate-800">
     <h2 class="text-lg font-semibold mb-4">2. Controles</h2>
     <div class="flex flex-wrap gap-3">
@@ -100,134 +105,177 @@
     <p id="currentFile" class="text-xs text-slate-500 mt-2">Nenhum áudio carregado</p>
   </section>
 
-  <!-- Lista de gravações no servidor -->
+  <!-- Carregar áudio de arquivo local -->
   <section class="bg-slate-900 rounded-2xl p-5 border border-slate-800">
-    <div class="flex items-center justify-between mb-3">
-      <h2 class="text-lg font-semibold">4. Gravações no servidor</h2>
-      <button id="btnRefreshList"
-        class="px-3 py-1 text-sm bg-slate-700 hover:bg-slate-600 rounded-lg transition">
-        🔄 Atualizar
-      </button>
-    </div>
-    <div id="serverList"
-         class="max-h-80 overflow-y-auto border border-slate-800 rounded-lg divide-y divide-slate-800">
-      <p class="p-3 text-sm text-slate-500">Carregando...</p>
-    </div>
+    <h2 class="text-lg font-semibold mb-3">4. Carregar áudio do computador</h2>
+    <input id="fileInput" type="file" accept="audio/*"
+           class="block w-full text-sm text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-slate-700 file:text-slate-100 hover:file:bg-slate-600 file:cursor-pointer cursor-pointer" />
   </section>
-
 </div>
 
 <script>
 // ============================================================
 // Estado
 // ============================================================
-let recording = false;
+let mediaRecorder = null;
+let micStream = null;
+let displayStream = null;
+let combinedStream = null;
+let audioContext = null;
+let recordedChunks = [];
 let timerInterval = null;
 let seconds = 0;
-let currentOutputPath = null;   // arquivo selecionado (gravado ou da lista)
+let recording = false;
+let currentBlob = null;
+let currentFileName = null;
+let folderHandle = null;   // File System Access API
 
 const $ = (id) => document.getElementById(id);
 
 // ============================================================
-// Init
+// Verificar suporte
 // ============================================================
-async function loadConfig() {
-  try {
-    const res = await fetch("/api/config");
-    const cfg = await res.json();
-    $("recordingsDir").textContent = cfg.recordingsDir;
-  } catch (e) {
-    $("recordingsDir").textContent = "erro ao carregar";
+const supportsFS = "showDirectoryPicker" in window;
+if (!supportsFS) $("browserWarning").classList.remove("hidden");
+
+// ============================================================
+// Escolher pasta (File System Access API)
+// ============================================================
+$("btnChooseFolder").onclick = async () => {
+  if (!supportsFS) {
+    alert("Seu navegador não suporta escolher pasta. O arquivo será baixado na pasta de downloads.");
+    return;
   }
-}
-
-async function loadDevices() {
-  const res = await fetch("/api/devices");
-  const devices = await res.json();
-
-  const monitorSel = $("monitorDevice");
-  const inputSel = $("inputDevice");
-  monitorSel.innerHTML = "";
-  inputSel.innerHTML = "";
-
-  devices.forEach((d) => {
-    const opt = document.createElement("option");
-    opt.value = d.name;
-    opt.textContent = d.name;
-    if (d.isMonitor) monitorSel.appendChild(opt);
-    else inputSel.appendChild(opt);
-  });
-
-  const firstMonitor = devices.find((d) => d.isMonitor);
-  if (firstMonitor) monitorSel.value = firstMonitor.name;
-
-  const firstInput = devices.find((d) => d.isInput);
-  if (firstInput) inputSel.value = firstInput.name;
-}
-
-async function refreshStatus() {
-  const res = await fetch("/api/status");
-  const s = await res.json();
-  recording = s.recording;
-  updateUI();
-}
-
-function updateUI() {
-  $("btnRec").disabled = recording;
-  $("btnStop").disabled = !recording;
-  $("statusBadge").textContent = recording ? "🔴 Gravando" : "Parado";
-  $("statusBadge").className = recording
-    ? "text-sm px-3 py-1 rounded-full bg-red-900 text-red-300 rec-pulse"
-    : "text-sm px-3 py-1 rounded-full bg-slate-800 text-slate-300";
-
-  const hasFile = !!currentOutputPath;
-  $("btnPlay").disabled = recording || !hasFile;
-  $("btnDelete").disabled = recording || !hasFile;
-  $("btnDownload").disabled = recording || !hasFile;
-}
+  try {
+    folderHandle = await window.showDirectoryPicker({ mode: "readwrite" });
+    $("folder").value = folderHandle.name;
+  } catch (e) {
+    // usuário cancelou
+  }
+};
 
 // ============================================================
-// REC
+// REC — captura mic + áudio do sistema (aba/janela)
 // ============================================================
 $("btnRec").onclick = async () => {
-  const body = {
-    monitorDevice: $("monitorDevice").value,
-    inputDevice: $("inputDevice").value,
-    name: $("fileName").value,
-    format: $("format").value,
-  };
-  if (!body.monitorDevice || !body.inputDevice) {
-    return alert("Selecione monitor e microfone.");
+  try {
+    // 1) Microfone
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+    // 2) Áudio do sistema (aba/janela compartilhada)
+    displayStream = await navigator.mediaDevices.getDisplayMedia({
+      video: true,       // obrigatório para o Chrome permitir áudio
+      audio: {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+      },
+    });
+
+    const systemAudioTracks = displayStream.getAudioTracks();
+    if (systemAudioTracks.length === 0) {
+      const cont = confirm(
+        "⚠️ Você não compartilhou áudio do sistema (provavelmente escolheu 'Tela inteira' em vez de 'Aba').\n\n" +
+        "Continuar gravando só o microfone?"
+      );
+      if (!cont) {
+        stopAllStreams();
+        return;
+      }
+    }
+
+    // 3) Combinar mic + áudio do sistema num só stream
+    audioContext = new AudioContext();
+    const dest = audioContext.createMediaStreamDestination();
+
+    audioContext.createMediaStreamSource(micStream).connect(dest);
+
+    if (systemAudioTracks.length > 0) {
+      const systemOnlyStream = new MediaStream(systemAudioTracks);
+      audioContext.createMediaStreamSource(systemOnlyStream).connect(dest);
+    }
+
+    combinedStream = dest.stream;
+
+    // 4) MediaRecorder
+    const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+      ? "audio/webm;codecs=opus"
+      : "audio/webm";
+
+    mediaRecorder = new MediaRecorder(combinedStream, { mimeType });
+    recordedChunks = [];
+
+    mediaRecorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+    };
+
+    mediaRecorder.onstop = async () => {
+      const blob = new Blob(recordedChunks, { type: mimeType });
+      currentBlob = blob;
+      currentFileName = buildFileName();
+      const url = URL.createObjectURL(blob);
+      $("player").src = url;
+      $("currentFile").textContent = `Gravação: ${currentFileName}`;
+      updateUI();
+
+      // Salvamento automático na pasta escolhida
+      if (folderHandle) {
+        await saveToFolder(blob, currentFileName);
+      }
+    };
+
+    mediaRecorder.start(1000); // chunks a cada 1s
+    recording = true;
+    startTimer();
+    updateUI();
+  } catch (e) {
+    console.error(e);
+    alert("Erro ao iniciar gravação: " + e.message);
+    stopAllStreams();
   }
-
-  const res = await fetch("/api/start", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json();
-  if (data.error) return alert(data.error);
-
-  currentOutputPath = data.output;
-  startTimer();
-  await refreshStatus();
 };
 
 // ============================================================
 // STOP
 // ============================================================
-$("btnStop").onclick = async () => {
-  await fetch("/api/stop", { method: "POST" });
-  stopTimer();
-  await refreshStatus();
-
-  if (currentOutputPath) {
-    $("player").src = `/api/file?path=${encodeURIComponent(currentOutputPath)}`;
-    $("currentFile").textContent = `Gravação: ${currentOutputPath.split("/").pop()}`;
+$("btnStop").onclick = () => {
+  if (mediaRecorder && mediaRecorder.state !== "inactive") {
+    mediaRecorder.stop();
   }
-  await loadServerList();
+  stopAllStreams();
+  recording = false;
+  stopTimer();
   updateUI();
 };
+
+function stopAllStreams() {
+  [micStream, displayStream].forEach((s) => {
+    if (s) s.getTracks().forEach((t) => t.stop());
+  });
+  if (audioContext && audioContext.state !== "closed") {
+    audioContext.close().catch(() => {});
+  }
+  micStream = null;
+  displayStream = null;
+  combinedStream = null;
+  audioContext = null;
+}
+
+// ============================================================
+// Salvar na pasta escolhida
+// ============================================================
+async function saveToFolder(blob, fileName) {
+  try {
+    const fileHandle = await folderHandle.getFileHandle(fileName, { create: true });
+    const writable = await fileHandle.createWritable();
+    await writable.write(blob);
+    await writable.close();
+    console.log(`✅ Salvo em ${folderHandle.name}/${fileName}`);
+  } catch (e) {
+    console.error("Erro ao salvar na pasta:", e);
+    alert("Não foi possível salvar automaticamente. Use o botão Download.");
+  }
+}
 
 // ============================================================
 // PLAY
@@ -239,31 +287,55 @@ $("btnPlay").onclick = () => {
 };
 
 // ============================================================
-// DELETE
+// DELETE (só limpa o player e o blob em memória; no disco, usuário apaga)
 // ============================================================
-$("btnDelete").onclick = async () => {
-  if (!currentOutputPath) return;
-  if (!confirm(`Excluir ${currentOutputPath.split("/").pop()}?`)) return;
-
-  await fetch(`/api/file?path=${encodeURIComponent(currentOutputPath)}`, { method: "DELETE" });
-  currentOutputPath = null;
+$("btnDelete").onclick = () => {
+  if (!currentBlob) return;
+  if (!confirm("Remover esta gravação do player? (O arquivo salvo na pasta NÃO será apagado.)")) return;
+  currentBlob = null;
+  currentFileName = null;
   $("player").src = "";
   $("currentFile").textContent = "Nenhum áudio carregado";
   updateUI();
-  await loadServerList();
 };
 
 // ============================================================
-// DOWNLOAD
+// DOWNLOAD manual
 // ============================================================
 $("btnDownload").onclick = () => {
-  if (!currentOutputPath) return;
-  const name = currentOutputPath.split("/").pop();
+  if (!currentBlob || !currentFileName) return;
+  const url = URL.createObjectURL(currentBlob);
   const a = document.createElement("a");
-  a.href = `/api/download?path=${encodeURIComponent(currentOutputPath)}`;
-  a.download = name;
+  a.href = url;
+  a.download = currentFileName;
   a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
+
+// ============================================================
+// Carregar áudio local no player
+// ============================================================
+$("fileInput").onchange = (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  currentBlob = null;
+  currentFileName = file.name;
+  $("player").src = URL.createObjectURL(file);
+  $("currentFile").textContent = `Carregado: ${file.name}`;
+  updateUI();
+};
+
+// ============================================================
+// Nome do arquivo com timestamp
+// ============================================================
+function buildFileName() {
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  const ts = `${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
+  const base = ($("fileName").value || "gravacao").replace(/[^\w\-]+/g, "_");
+  const ext = $("format").value === "ogg" ? "ogg" : "webm";
+  return `${base}_${ts}.${ext}`;
+}
 
 // ============================================================
 // Timer
@@ -279,94 +351,39 @@ function startTimer() {
     $("timer").textContent = `${h}:${m}:${s}`;
   }, 1000);
 }
-
 function stopTimer() {
   clearInterval(timerInterval);
   timerInterval = null;
 }
 
 // ============================================================
-// Lista de gravações no servidor
+// UI
 // ============================================================
-async function loadServerList() {
-  const res = await fetch("/api/recordings");
-  const files = await res.json();
-  const list = $("serverList");
-  list.innerHTML = "";
+function updateUI() {
+  $("btnRec").disabled = recording;
+  $("btnStop").disabled = !recording;
+  $("statusBadge").textContent = recording ? "🔴 Gravando" : "Parado";
+  $("statusBadge").className = recording
+    ? "text-sm px-3 py-1 rounded-full bg-red-900 text-red-300 rec-pulse"
+    : "text-sm px-3 py-1 rounded-full bg-slate-800 text-slate-300";
 
-  if (!files.length) {
-    list.innerHTML = `<p class="p-3 text-sm text-slate-500">Nenhuma gravação ainda.</p>`;
-    return;
-  }
-
-  files.forEach((f) => {
-    const sizeMB = (f.size / 1024 / 1024).toFixed(1);
-    const date = new Date(f.mtime).toLocaleString("pt-BR");
-
-    const row = document.createElement("div");
-    row.className = "flex items-center gap-3 p-3 hover:bg-slate-800/60 text-sm";
-
-    const info = document.createElement("div");
-    info.className = "flex-1 min-w-0";
-    info.innerHTML = `
-      <div class="truncate font-medium">${f.name}</div>
-      <div class="text-xs text-slate-500">${date} • ${sizeMB} MB</div>
-    `;
-
-    const btnPlay = document.createElement("button");
-    btnPlay.className = "px-3 py-1 bg-emerald-700 hover:bg-emerald-600 rounded text-xs transition";
-    btnPlay.textContent = "▶ Tocar";
-    btnPlay.onclick = () => {
-      currentOutputPath = f.path;
-      $("player").src = `/api/file?path=${encodeURIComponent(f.path)}`;
-      $("currentFile").textContent = `Tocando: ${f.name}`;
-      updateUI();
-    };
-
-    const btnDown = document.createElement("button");
-    btnDown.className = "px-3 py-1 bg-blue-700 hover:bg-blue-600 rounded text-xs transition";
-    btnDown.textContent = "⬇ Baixar";
-    btnDown.onclick = () => {
-      const a = document.createElement("a");
-      a.href = `/api/download?path=${encodeURIComponent(f.path)}`;
-      a.download = f.name;
-      a.click();
-    };
-
-    const btnDel = document.createElement("button");
-    btnDel.className = "px-3 py-1 bg-amber-700 hover:bg-amber-600 rounded text-xs transition";
-    btnDel.textContent = "🗑";
-    btnDel.onclick = async () => {
-      if (!confirm(`Excluir ${f.name}?`)) return;
-      await fetch(`/api/file?path=${encodeURIComponent(f.path)}`, { method: "DELETE" });
-      if (currentOutputPath === f.path) {
-        currentOutputPath = null;
-        $("player").src = "";
-        $("currentFile").textContent = "Nenhum áudio carregado";
-        updateUI();
-      }
-      await loadServerList();
-    };
-
-    row.appendChild(info);
-    row.appendChild(btnPlay);
-    row.appendChild(btnDown);
-    row.appendChild(btnDel);
-    list.appendChild(row);
-  });
+  const hasAudio = !!currentBlob || !!$("player").src;
+  $("btnPlay").disabled = recording || !hasAudio;
+  $("btnDelete").disabled = recording || !currentBlob;
+  $("btnDownload").disabled = recording || !currentBlob;
 }
 
-$("btnRefreshList").onclick = loadServerList;
+// ============================================================
+// Aviso ao fechar a página durante gravação
+// ============================================================
+window.addEventListener("beforeunload", (e) => {
+  if (recording) {
+    e.preventDefault();
+    e.returnValue = "";
+  }
+});
 
-// ============================================================
-// Boot
-// ============================================================
-(async () => {
-  await loadConfig();
-  await loadDevices();
-  await refreshStatus();
-  await loadServerList();
-})();
+updateUI();
 </script>
 </body>
 </html>
