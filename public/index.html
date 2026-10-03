@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Gravador de Áudio — Linux</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .rec-pulse { animation: pulse 1s infinite; }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.7); }
+    50% { box-shadow: 0 0 0 12px rgba(239,68,68,0); }
+  }
+</style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+<div class="max-w-5xl mx-auto p-6 space-y-6">
+
+  <!-- Header -->
+  <header class="flex items-center justify-between">
+    <h1 class="text-2xl font-bold flex items-center gap-2">
+      🎙️ Gravador de Áudio
+      <span class="text-xs font-normal text-slate-400">Meet / WhatsApp / Sistema</span>
+    </h1>
+    <span id="statusBadge" class="text-sm px-3 py-1 rounded-full bg-slate-800 text-slate-300">Parado</span>
+  </header>
+
+  <!-- Configuração -->
+  <section class="bg-slate-900 rounded-2xl p-5 border border-slate-800 space-y-4">
+    <h2 class="text-lg font-semibold">1. Configuração</h2>
+
+    <div class="grid md:grid-cols-2 gap-4">
+      <div>
+        <label class="text-sm text-slate-400">Áudio do sistema (monitor)</label>
+        <select id="monitorDevice" class="w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select>
+      </div>
+      <div>
+        <label class="text-sm text-slate-400">Microfone</label>
+        <select id="inputDevice" class="w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select>
+      </div>
+    </div>
+
+    <div class="grid md:grid-cols-2 gap-4">
+      <div>
+        <label class="text-sm text-slate-400">Nome do arquivo (recebe timestamp automaticamente)</label>
+        <input id="fileName" type="text" value="reuniao"
+               class="w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"
+               placeholder="reuniao" />
+      </div>
+      <div>
+        <label class="text-sm text-slate-400">Formato</label>
+        <select id="format" class="w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+          <option value="mp3">MP3 (192k)</option>
+          <option value="wav">WAV</option>
+          <option value="opus">OPUS (128k)</option>
+        </select>
+      </div>
+    </div>
+
+    <div>
+      <label class="text-sm text-slate-400">Pasta de destino</label>
+      <div class="flex gap-2 mt-1">
+        <input id="folder" type="text" readonly
+               class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"
+               placeholder="Escolha uma pasta..." />
+        <button id="btnBrowseFolder"
+                class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm transition">
+          📁 Escolher
+        </button>
+        <button id="btnOpenFolder"
+                class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm transition">
+          ↗️ Abrir
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Controles de gravação -->
+  <section class="bg-slate-900 rounded-2xl p-5 border border-slate-800">
+    <h2 class="text-lg font-semibold mb-4">2. Controles</h2>
+    <div class="flex flex-wrap gap-3">
+      <button id="btnRec"
+        class="px-5 py-3 bg-red-600 hover:bg-red-500 rounded-xl font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed">
+        ⏺️ REC
+      </button>
+      <button id="btnStop" disabled
+        class="px-5 py-3 bg-slate-700 hover:bg-slate-600 rounded-xl font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed">
+        ⏹️ Stop
+      </button>
+      <button id="btnPlay" disabled
+        class="px-5 py-3 bg-emerald-600 hover:bg-emerald-500 rounded-xl font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed">
+        ▶️ Play
+      </button>
+      <button id="btnDelete" disabled
+        class="px-5 py-3 bg-amber-600 hover:bg-amber-500 rounded-xl font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed">
+        🗑️ Delete
+      </button>
+      <button id="btnSave" disabled
+        class="px-5 py-3 bg-blue-600 hover:bg-blue-500 rounded-xl font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed">
+        💾 Save
+      </button>
+    </div>
+
+    <div id="timer" class="mt-4 text-3xl font-mono text-slate-400">00:00:00</div>
+  </section>
+
+  <!-- Player -->
+  <section class="bg-slate-900 rounded-2xl p-5 border border-slate-800">
+    <h2 class="text-lg font-semibold mb-3">3. Player</h2>
+    <audio id="player" controls class="w-full"></audio>
+    <p id="currentFile" class="text-xs text-slate-500 mt-2">Nenhum áudio carregado</p>
+  </section>
+
+  <!-- Browser de arquivos -->
+  <section class="bg-slate-900 rounded-2xl p-5 border border-slate-800">
+    <h2 class="text-lg font-semibold mb-3">4. Carregar áudio (.mp3, .wav, .ogg, .m4a...)</h2>
+    <div class="flex gap-2 mb-3">
+      <input id="browsePath" type="text"
+             class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"
+             placeholder="/home/usuario/Music" />
+      <button id="btnBrowseGo"
+              class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm">Ir</button>
+      <button id="btnBrowseUp"
+              class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm">⬆️</button>
+    </div>
+    <div id="fileList" class="max-h-64 overflow-y-auto border border-slate-800 rounded-lg divide-y divide-slate-800">
+      <p class="p-3 text-sm text-slate-500">Digite um caminho ou clique em ⬆️ para começar em ~</p>
+    </div>
+  </section>
+</div>
+
+<!-- Modal de seleção de pasta -->
+<div id="folderModal" class="fixed inset-0 bg-black/70 hidden items-center justify-center p-4 z-50">
+  <div class="bg-slate-900 rounded-2xl border border-slate-700 w-full max-w-2xl max-h-[80vh] flex flex-col">
+    <div class="p-4 border-b border-slate-800 flex items-center gap-2">
+      <input id="modalPath" type="text"
+             class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+      <button id="modalUp" class="px-3 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm">⬆️</button>
+    </div>
+    <div id="modalList" class="flex-1 overflow-y-auto p-2 space-y-1"></div>
+    <div class="p-4 border-t border-slate-800 flex justify-end gap-2">
+      <button id="modalCancel" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm">Cancelar</button>
+      <button id="modalSelect" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded-lg text-sm font-semibold">Selecionar esta pasta</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============ Estado ============
+let recording = false;
+let timerInterval = null;
+let seconds = 0;
+let currentOutputPath = null;   // caminho do arquivo gravado
+let loadedFromBrowser = null;   // caminho do arquivo carregado no player
+
+const $ = (id) => document.getElementById(id);
+
+// ============ Init ============
+async function loadDevices() {
+  const res = await fetch("/api/devices");
+  const devices = await res.json();
+
+  const monitorSel = $("monitorDevice");
+  const inputSel = $("inputDevice");
+  monitorSel.innerHTML = "";
+  inputSel.innerHTML = "";
+
+  devices.forEach((d) => {
+    const opt = document.createElement("option");
+    opt.value = d.name;
+    opt.textContent = d.name;
+    if (d.isMonitor) monitorSel.appendChild(opt);
+    else inputSel.appendChild(opt);
+  });
+
+  // Auto-seleciona o primeiro monitor
+  const firstMonitor = devices.find((d) => d.isMonitor);
+  if (firstMonitor) monitorSel.value = firstMonitor.name;
+}
+
+async function refreshStatus() {
+  const res = await fetch("/api/status");
+  const s = await res.json();
+  recording = s.recording;
+  updateUI();
+}
+
+function updateUI() {
+  $("btnRec").disabled = recording;
+  $("btnStop").disabled = !recording;
+  $("statusBadge").textContent = recording ? "🔴 Gravando" : "Parado";
+  $("statusBadge").className = recording
+    ? "text-sm px-3 py-1 rounded-full bg-red-900 text-red-300 rec-pulse"
+    : "text-sm px-3 py-1 rounded-full bg-slate-800 text-slate-300";
+
+  const hasFile = !!currentOutputPath || !!loadedFromBrowser;
+  $("btnPlay").disabled = recording || !hasFile;
+  $("btnDelete").disabled = recording || !currentOutputPath;
+  $("btnSave").disabled = recording || (!loadedFromBrowser && !currentOutputPath);
+}
+
+// ============ REC ============
+$("btnRec").onclick = async () => {
+  const body = {
+    monitorDevice: $("monitorDevice").value,
+    inputDevice: $("inputDevice").value,
+    folder: $("folder").value,
+    name: $("fileName").value,
+    format: $("format").value,
+  };
+  if (!body.folder) return alert("Escolha uma pasta de destino primeiro.");
+  if (!body.monitorDevice || !body.inputDevice) return alert("Selecione monitor e microfone.");
+
+  const res = await fetch("/api/start", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (data.error) return alert(data.error);
+
+  currentOutputPath = data.output;
+  loadedFromBrowser = null;
+  startTimer();
+  await refreshStatus();
+};
+
+// ============ STOP ============
+$("btnStop").onclick = async () => {
+  await fetch("/api/stop", { method: "POST" });
+  stopTimer();
+  await refreshStatus();
+  if (currentOutputPath) {
+    $("player").src = `/api/file?path=${encodeURIComponent(currentOutputPath)}`;
+    $("currentFile").textContent = `Gravação: ${currentOutputPath}`;
+  }
+};
+
+// ============ PLAY ============
+$("btnPlay").onclick = () => {
+  const p = $("player");
+  if (p.paused) p.play(); else p.pause();
+};
+
+// ============ DELETE ============
+$("btnDelete").onclick = async () => {
+  if (!currentOutputPath) return;
+  if (!confirm(`Excluir ${currentOutputPath}?`)) return;
+  await fetch(`/api/file?path=${encodeURIComponent(currentOutputPath)}`, { method: "DELETE" });
+  currentOutputPath = null;
+  $("player").src = "";
+  $("currentFile").textContent = "Nenhum áudio carregado";
+  updateUI();
+};
+
+// ============ SAVE ============
+$("btnSave").onclick = async () => {
+  const path = currentOutputPath || loadedFromBrowser;
+  if (!path) return;
+  if (!confirm(`O arquivo já está salvo em:\n${path}\n\nDeseja abrir a pasta?`)) return;
+  await fetch("/api/open-folder", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ folder: path.substring(0, path.lastIndexOf("/")) }),
+  });
+};
+
+// ============ Timer ============
+function startTimer() {
+  seconds = 0;
+  $("timer").textContent = "00:00:00";
+  timerInterval = setInterval(() => {
+    seconds++;
+    const h = String(Math.floor(seconds / 3600)).padStart(2, "0");
+    const m = String(Math.floor((seconds % 3600) / 60)).padStart(2, "0");
+    const s = String(seconds % 60).padStart(2, "0");
+    $("timer").textContent = `${h}:${m}:${s}`;
+  }, 1000);
+}
+function stopTimer() {
+  clearInterval(timerInterval);
+  timerInterval = null;
+}
+
+// ============ Modal de pasta ============
+let modalCwd = null;
+
+$("btnBrowseFolder").onclick = () => openModal();
+$("modalCancel").onclick = () => $("folderModal").classList.add("hidden");
+$("modalUp").onclick = () => loadModal($("modalPath").value.split("/").slice(0, -1).join("/") || "/");
+$("modalSelect").onclick = () => {
+  $("folder").value = modalCwd;
+  $("folderModal").classList.add("hidden");
+  updateUI();
+};
+
+async function openModal(start = null) {
+  $("folderModal").classList.remove("hidden");
+  $("folderModal").classList.add("flex");
+  await loadModal(start);
+}
+
+async function loadModal(dir) {
+  const url = dir ? `/api/browse?dir=${encodeURIComponent(dir)}` : "/api/browse";
+  const res = await fetch(url);
+  const data = await res.json();
+  if (data.error) return alert(data.error);
+
+  modalCwd = data.cwd;
+  $("modalPath").value = data.cwd;
+
+  const list = $("modalList");
+  list.innerHTML = "";
+
+  data.dirs.forEach((d) => {
+    const row = document.createElement("div");
+    row.className = "flex items-center gap-2 p-2 rounded hover:bg-slate-800 cursor-pointer text-sm";
+    row.innerHTML = `<span>📁</span><span class="flex-1 truncate">${d.name}</span>`;
+    row.onclick = () => loadModal(d.path);
+    list.appendChild(row);
+  });
+
+  if (data.dirs.length === 0) {
+    const p = document.createElement("p");
+    p.className = "p-3 text-sm text-slate-500";
+    p.textContent = "Nenhuma subpasta.";
+    list.appendChild(p);
+  }
+}
+
+// ============ Browser de áudio ============
+$("btnBrowseGo").onclick = () => loadBrowser($("browsePath").value);
+$("btnBrowseUp").onclick = async () => {
+  const res = await fetch(`/api/browse?dir=${encodeURIComponent($("browsePath").value)}`);
+  const data = await res.json();
+  if (data.parent) loadBrowser(data.parent);
+};
+
+async function loadBrowser(dir) {
+  const res = await fetch(`/api/browse?dir=${encodeURIComponent(dir)}`);
+  const data = await res.json();
+  if (data.error) return alert(data.error);
+
+  $("browsePath").value = data.cwd;
+  const list = $("fileList");
+  list.innerHTML = "";
+
+  data.dirs.forEach((d) => {
+    const row = document.createElement("div");
+    row.className = "flex items-center gap-2 p-2 cursor-pointer hover:bg-slate-800 text-sm";
+    row.innerHTML = `<span>📁</span><span class="flex-1 truncate">${d.name}</span>`;
+    row.onclick = () => loadBrowser(d.path);
+    list.appendChild(row);
+  });
+
+  data.files.forEach((f) => {
+    const row = document.createElement("div");
+    row.className = "flex items-center gap-2 p-2 cursor-pointer hover:bg-slate-800 text-sm";
+    row.innerHTML = `<span>🎵</span><span class="flex-1 truncate">${f.name}</span>`;
+    row.onclick = () => {
+      loadedFromBrowser = f.path;
+      currentOutputPath = null;
+      $("player").src = `/api/file?path=${encodeURIComponent(f.path)}`;
+      $("currentFile").textContent = `Carregado: ${f.path}`;
+      updateUI();
+    };
+    list.appendChild(row);
+  });
+
+  if (!data.dirs.length && !data.files.length) {
+    list.innerHTML = `<p class="p-3 text-sm text-slate-500">Pasta vazia.</p>`;
+  }
+}
+
+// ============ Boot ============
+(async () => {
+  await loadDevices();
+  await refreshStatus();
+  // Carrega home como default do browser
+  loadBrowser("~");
+})();
+</script>
+</body>
+</html>
