@@ -5,13 +5,13 @@ export class FolderModal {
   constructor(app) {
     this.app = app;
     this.cwd = null;
+    this.parent = null;
 
     $("btnBrowseFolder").onclick = () => this.open();
     $("modalCancel").onclick = () => $("folderModal").classList.add("hidden");
     $("modalUp").onclick = () => {
-      const current = $("modalPath").value;
-      const parent = current.split("/").slice(0, -1).join("/") || "/";
-      this.load(parent);
+      if (!this.parent) return;
+      this.load(this.parent);
     };
     $("modalSelect").onclick = () => {
       if (!this.cwd) return;
@@ -35,6 +35,8 @@ export class FolderModal {
       if (data.error) return alert(data.error);
 
       this.cwd = data.cwd;
+      this.parent = data.parent;
+
       $("modalPath").value = data.cwd;
 
       const list = $("modalList");

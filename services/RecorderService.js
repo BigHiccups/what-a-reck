@@ -2,6 +2,7 @@ import { spawn } from "child_process";
 import path from "path";
 import fs from "fs";
 import { expandPath, timestampName } from "../utils/helpers.js";
+import { isWindows } from "../utils/platform.js";
 
 export class RecorderService {
   constructor() {
@@ -11,6 +12,14 @@ export class RecorderService {
 
   getStatus() {
     return { recording: !!this.ffmpegProc, output: this.currentOutput };
+  }
+
+  buildInputArgs(device) {
+    if (isWindows) {
+      // spawn não usa shell → não coloque quotes no arg
+      return ["-f", "dshow", "-i", `audio=${device}`];
+    }
+    return ["-f", "pulse", "-i", device];
   }
 
   start({ monitorDevice, inputDevice, folder, name, format = "mp3" }) {
@@ -46,8 +55,8 @@ export class RecorderService {
 
     const args = [
       "-y",
-      "-f", "pulse", "-i", monitorDevice,
-      "-f", "pulse", "-i", inputDevice,
+      ...this.buildInputArgs(monitorDevice),
+      ...this.buildInputArgs(inputDevice),
       "-filter_complex", "[0:a][1:a]amerge=inputs=2[a]",
       "-map", "[a]",
       ...codecArgs,
@@ -56,7 +65,9 @@ export class RecorderService {
 
     try {
       this.ffmpegProc = spawn("ffmpeg", args);
-      this.ffmpegProc.stderr.on("data", (d) => process.stdout.write(`[ffmpeg] ${d}`));
+      this.ffmpegProc.stderr.on("data", (d) =>
+        process.stdout.write(`[ffmpeg] ${d}`)
+      );
       this.ffmpegProc.on("exit", (code) => {
         console.log(`ffmpeg finalizado com código ${code}`);
         this.ffmpegProc = null;

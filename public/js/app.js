@@ -84,7 +84,9 @@ class App {
     async deleteHandler() {
         const path = this.state.currentOutputPath;
         if (!path) return;
-        if (!confirm(`Excluir ${path.split("/").pop()}?`)) return;
+
+        const name = path.split(/[/\\]/).pop();
+        if (!confirm(`Excluir ${name}?`)) return;
 
         try {
             await this.api.deleteFile(path);
@@ -100,7 +102,8 @@ class App {
         if (!path) return;
         if (!confirm(`O arquivo está em:\n${path}\n\nDeseja abrir a pasta?`)) return;
 
-        const folder = path.substring(0, path.lastIndexOf("/"));
+        // Remove o último segmento (nome do arquivo), aceitando / e \ como separador
+        const folder = path.replace(/[/\\][^/\\]+$/, "");
         try {
             await this.api.openFolder(folder);
         } catch (e) {
