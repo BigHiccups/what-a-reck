@@ -1,11 +1,25 @@
 import express from "express";
 import open from "open";
+import path from "path";
+import fs from "fs";
+import { fileURLToPath } from "url";
 
+import { isWindows } from "./utils/platform.js";
 import { DeviceService } from "./services/DeviceService.js";
 import { FileBrowserService } from "./services/FileBrowserService.js";
 import { RecorderService } from "./services/RecorderService.js";
 import { FileService } from "./services/FileService.js";
 import { SystemService } from "./services/SystemService.js";
+
+// Windows: injeta ./ffmpeg no PATH do processo para que
+// spawn("ffmpeg") e exec("ffmpeg ...") encontrem o binário empacotado.
+if (isWindows) {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const ffmpegDir = path.join(here, "ffmpeg");
+  if (fs.existsSync(ffmpegDir)) {
+    process.env.PATH = `${ffmpegDir};${process.env.PATH}`;
+  }
+}
 
 class Server {
   constructor() {
@@ -22,7 +36,8 @@ class Server {
 
   registerMiddleware() {
     this.app.use(express.json());
-    this.app.use(express.static("public"));
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    this.app.use(express.static(path.join(here, "public")));
   }
 
   handleError(res, e) {

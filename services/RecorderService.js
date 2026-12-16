@@ -1,7 +1,19 @@
 import { spawn } from "child_process";
 import path from "path";
 import fs from "fs";
+import { fileURLToPath } from "url";
 import { expandPath, timestampName } from "../utils/helpers.js";
+import { isWindows } from "../utils/platform.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+function ffmpegBin() {
+  if (isWindows) {
+    const bundled = path.join(__dirname, "..", "ffmpeg", "ffmpeg.exe");
+    if (fs.existsSync(bundled)) return bundled;
+  }
+  return "ffmpeg";
+}
 
 export class RecorderService {
   constructor() {
@@ -11,6 +23,13 @@ export class RecorderService {
 
   getStatus() {
     return { recording: !!this.ffmpegProc, output: this.currentOutput };
+  }
+
+  buildInputArgs(device) {
+    if (isWindows) {
+      return ["-f", "dshow", "-i", `audio=${device}`];
+    }
+    return ["-f", "pulse", "-i", device];
   }
 
   start({ monitorDevice, inputDevice, folder, name, format = "mp3" }) {
@@ -46,8 +65,8 @@ export class RecorderService {
 
     const args = [
       "-y",
-      "-f", "pulse", "-i", monitorDevice,
-      "-f", "pulse", "-i", inputDevice,
+      ...this.buildInputArgs(monitorDevice),
+      ...this.buildInputArgs(inputDevice),
       "-filter_complex", "[0:a][1:a]amerge=inputs=2[a]",
       "-map", "[a]",
       ...codecArgs,
@@ -55,8 +74,10 @@ export class RecorderService {
     ];
 
     try {
-      this.ffmpegProc = spawn("ffmpeg", args);
-      this.ffmpegProc.stderr.on("data", (d) => process.stdout.write(`[ffmpeg] ${d}`));
+      this.ffmpegProc = spawn(ffmpegBin(), args);
+      this.ffmpegProc.stderr.on("data", (d) =>
+        process.stdout.write(`[ffmpeg] ${d}`)
+      );
       this.ffmpegProc.on("exit", (code) => {
         console.log(`ffmpeg finalizado com código ${code}`);
         this.ffmpegProc = null;
@@ -81,7 +102,19 @@ export class RecorderService {
       err.status = 400;
       throw err;
     }
-    this.ffmpegProc.kill("SIGINT");
+
+    // Encerramento gracioso cross-platform: 'q' no stdin do ffmpeg
+    try {
+      if (this.ffmpegProc.stdin && !this.ffmpegProc.stdin.destroyed) {
+        this.ffmpegProc.stdin.write("q");
+        this.ffmpegProc.stdin.end();
+      } else {
+        this.ffmpegProc.kill("SIGINT");
+      }
+    } catch {
+      try { this.ffmpegProc.kill("SIGINT"); } catch {}
+    }
+
     const out = this.currentOutput;
     this.ffmpegProc = null;
     this.currentOutput = null;
