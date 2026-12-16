@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,43 +8,45 @@
   <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen">
-  <div class="max-w-5xl mx-auto p-6 space-y-6">
+
+<body class="bg-slate-950 text-slate-100 min-h-screen overflow-x-hidden">
+  <div class="max-w-5xl mx-auto p-3 sm:p-4 md:p-6 space-y-4 md:space-y-6">
 
     <!-- Header -->
-    <header class="flex items-center justify-between">
-      <h1 class="text-2xl font-bold flex items-center gap-2">
+    <header class="flex items-center justify-between flex-wrap gap-2">
+      <h1 class="text-xl md:text-2xl font-bold flex items-center gap-2 flex-wrap">
         🎙️ Gravador de Áudio
         <span class="text-xs font-normal text-slate-400">Meet / WhatsApp / Sistema</span>
       </h1>
-      <span id="statusBadge" class="text-sm px-3 py-1 rounded-full bg-slate-800 text-slate-300">Parado</span>
+      <span id="statusBadge"
+        class="text-xs md:text-sm px-2 md:px-3 py-1 rounded-full bg-slate-800 text-slate-300">Parado</span>
     </header>
 
     <!-- Configuração -->
-    <section class="bg-slate-900 rounded-2xl p-5 border border-slate-800 space-y-4">
-      <h2 class="text-lg font-semibold">1. Configuração</h2>
+    <section class="bg-slate-900 rounded-xl md:rounded-2xl p-3 md:p-4 border border-slate-800 space-y-2 md:space-y-3">
+      <h2 class="text-sm md:text-base font-semibold">1. Configuração</h2>
 
-      <div class="grid md:grid-cols-2 gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 md:gap-3">
         <div>
-          <label class="text-sm text-slate-400">Áudio do sistema (monitor)</label>
-          <select id="monitorDevice" class="w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select>
+          <label class="text-[10px] md:text-xs text-slate-400">Monitor (sistema)</label>
+          <select id="monitorDevice"
+            class="w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs md:text-sm"></select>
         </div>
         <div>
-          <label class="text-sm text-slate-400">Microfone</label>
-          <select id="inputDevice" class="w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select>
+          <label class="text-[10px] md:text-xs text-slate-400">Microfone</label>
+          <select id="inputDevice"
+            class="w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs md:text-sm"></select>
         </div>
-      </div>
-
-      <div class="grid md:grid-cols-2 gap-4">
         <div>
-          <label class="text-sm text-slate-400">Nome do arquivo (recebe timestamp automaticamente)</label>
+          <label class="text-[10px] md:text-xs text-slate-400">Nome do arquivo</label>
           <input id="fileName" type="text" value="reuniao"
-                 class="w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"
-                 placeholder="reuniao" />
+            class="w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs md:text-sm"
+            placeholder="reuniao" />
         </div>
         <div>
-          <label class="text-sm text-slate-400">Formato</label>
-          <select id="format" class="w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+          <label class="text-[10px] md:text-xs text-slate-400">Formato</label>
+          <select id="format"
+            class="w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs md:text-sm">
             <option value="mp3">MP3 (192k)</option>
             <option value="wav">WAV</option>
             <option value="opus">OPUS (128k)</option>
@@ -52,149 +55,141 @@
       </div>
 
       <div>
-        <label class="text-sm text-slate-400">Pasta de destino</label>
-        <div class="flex gap-2 mt-1">
+        <label class="text-[10px] md:text-xs text-slate-400">Pasta de destino</label>
+        <div class="flex flex-wrap gap-1.5 md:gap-2 mt-1">
           <input id="folder" type="text" readonly
-                 class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"
-                 placeholder="Escolha uma pasta..." />
-          <button id="btnBrowseFolder"
-                  class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm transition">
-            📁 Escolher
+            class="flex-1 min-w-0 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs md:text-sm"
+            placeholder="Escolha uma pasta..." />
+          <button id="btnBrowseFolder" title="Escolher pasta"
+            class="px-2 md:px-3 py-1.5 bg-slate-700 hover:bg-slate-600 rounded-lg text-xs md:text-sm transition whitespace-nowrap">
+            📁<span class="hidden md:inline"> Escolher</span>
           </button>
-          <button id="btnOpenFolder"
-                  class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm transition">
-            ↗️ Abrir
+          <button id="btnOpenFolder" title="Abrir pasta"
+            class="px-2 md:px-3 py-1.5 bg-slate-700 hover:bg-slate-600 rounded-lg text-xs md:text-sm transition whitespace-nowrap">
+            ↗️<span class="hidden md:inline"> Abrir</span>
           </button>
         </div>
       </div>
 
-      <!-- Opções de visualização -->
-      <div class="flex flex-wrap items-center gap-4 pt-2 border-t border-slate-800">
-        <label class="text-sm text-slate-400 flex items-center gap-2">
-          <input id="chkEnableViz" type="checkbox" checked class="accent-blue-500" />
-          Ativar visualização de áudio
-        </label>
-        <label class="text-sm text-slate-400 flex items-center gap-2">
-          Modo:
-          <select id="vizMode" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-sm">
-            <option value="both">Waveform + Barras</option>
-            <option value="wave">Waveform</option>
-            <option value="bars">Barras</option>
-            <option value="radial">Radial</option>
-          </select>
-        </label>
-      </div>
+      <label class="text-[10px] md:text-xs text-slate-400 flex items-center gap-2 pt-2 border-t border-slate-800">
+        <input id="chkEnableViz" type="checkbox" checked class="accent-blue-500" />
+        Ativar visualização de áudio
+      </label>
     </section>
-
     <!-- Controles de gravação -->
-    <section class="bg-slate-900 rounded-2xl p-5 border border-slate-800">
-      <h2 class="text-lg font-semibold mb-4">2. Controles</h2>
-      <div class="flex flex-wrap gap-3">
+    <section class="bg-slate-900 rounded-xl md:rounded-2xl p-3 md:p-4 border border-slate-800">
+      <div class="flex items-center justify-between flex-wrap gap-2 mb-2 md:mb-3">
+        <h2 class="text-sm md:text-base font-semibold">2. Controles</h2>
+        <div id="timer" class="text-lg md:text-xl font-mono text-slate-400">00:00:00</div>
+      </div>
+      <div class="flex flex-wrap gap-1.5 md:gap-2">
         <button id="btnRec"
-          class="px-5 py-3 bg-red-600 hover:bg-red-500 rounded-xl font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed">
+          class="px-3 py-1.5 md:px-4 md:py-2 bg-red-600 hover:bg-red-500 rounded-lg font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed text-xs md:text-sm">
           ⏺️ REC
         </button>
         <button id="btnStop" disabled
-          class="px-5 py-3 bg-slate-700 hover:bg-slate-600 rounded-xl font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed">
+          class="px-3 py-1.5 md:px-4 md:py-2 bg-slate-700 hover:bg-slate-600 rounded-lg font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed text-xs md:text-sm">
           ⏹️ Stop
         </button>
-        <button id="btnPlay" disabled
-          class="px-5 py-3 bg-emerald-600 hover:bg-emerald-500 rounded-xl font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed">
-          ▶️ Play
-        </button>
         <button id="btnDelete" disabled
-          class="px-5 py-3 bg-amber-600 hover:bg-amber-500 rounded-xl font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed">
+          class="px-3 py-1.5 md:px-4 md:py-2 bg-amber-600 hover:bg-amber-500 rounded-lg font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed text-xs md:text-sm">
           🗑️ Delete
         </button>
         <button id="btnSave" disabled
-          class="px-5 py-3 bg-blue-600 hover:bg-blue-500 rounded-xl font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed">
+          class="px-3 py-1.5 md:px-4 md:py-2 bg-blue-600 hover:bg-blue-500 rounded-lg font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed text-xs md:text-sm">
           💾 Save
         </button>
       </div>
-
-      <div id="timer" class="mt-4 text-3xl font-mono text-slate-400">00:00:00</div>
     </section>
 
     <!-- Visualização de Áudio -->
-    <section id="vizSection" class="bg-slate-900 rounded-2xl p-5 border border-slate-800">
-      <div class="flex items-center justify-between mb-3">
-        <h2 class="text-lg font-semibold">🎨 Visualização em tempo real</h2>
-        <div class="flex items-center gap-3 text-xs text-slate-400">
-          <span class="flex items-center gap-1">
-            <span class="inline-block w-2 h-2 rounded-full bg-emerald-400"></span> RMS
-          </span>
-          <span id="vizLevel" class="font-mono text-slate-300">-∞ dB</span>
+    <section id="vizSection"
+      class="bg-slate-900 rounded-xl md:rounded-2xl p-4 md:p-5 border border-slate-800 space-y-3 md:space-y-4">
+      <div class="flex items-center justify-between flex-wrap gap-2">
+        <h2 class="text-base md:text-lg font-semibold">🎨 Visualização em tempo real</h2>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
+        <!-- Card: Áudio do Sistema -->
+        <div class="bg-slate-950 rounded-xl border border-slate-800 p-3 md:p-4 space-y-2 md:space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs md:text-sm font-semibold flex items-center gap-2">
+              <span class="inline-block w-2 h-2 rounded-full bg-violet-400"></span>
+              Áudio do Sistema
+            </h3>
+            <span id="systemVizLevel" class="text-[10px] md:text-xs font-mono text-slate-300">-∞ dB</span>
+          </div>
+          <div class="relative bg-slate-900 rounded-lg border border-slate-800 overflow-hidden">
+            <canvas id="systemVizCanvas" class="w-full block h-24 md:h-40"></canvas>
+            <div id="systemVizIdle"
+              class="absolute inset-0 flex items-center justify-center text-slate-600 text-[10px] md:text-xs px-3 text-center">
+              Clique em REC para visualizar
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-[10px] md:text-xs text-slate-400 w-8 md:w-10">Nível</span>
+            <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div id="systemVizMeter"
+                class="h-full bg-gradient-to-r from-violet-500 via-fuchsia-400 to-pink-500 transition-[width] duration-75"
+                style="width: 0%"></div>
+            </div>
+            <span id="systemVizPeak" class="text-[10px] md:text-xs font-mono text-slate-400 w-12 md:w-16 text-right">-∞
+              dB</span>
+          </div>
         </div>
-      </div>
 
-      <div class="relative bg-slate-950 rounded-xl border border-slate-800 overflow-hidden">
-        <canvas id="vizCanvas" class="w-full block" height="240"></canvas>
-        <div id="vizIdle" class="absolute inset-0 flex items-center justify-center text-slate-600 text-sm">
-          Clique em REC para começar a visualizar
+        <!-- Card: Microfone -->
+        <div class="bg-slate-950 rounded-xl border border-slate-800 p-3 md:p-4 space-y-2 md:space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs md:text-sm font-semibold flex items-center gap-2">
+              <span class="inline-block w-2 h-2 rounded-full bg-cyan-400"></span>
+              Microfone
+            </h3>
+            <span id="micVizLevel" class="text-[10px] md:text-xs font-mono text-slate-300">-∞ dB</span>
+          </div>
+          <div class="relative bg-slate-900 rounded-lg border border-slate-800 overflow-hidden">
+            <canvas id="micVizCanvas" class="w-full block h-24 md:h-40"></canvas>
+            <div id="micVizIdle"
+              class="absolute inset-0 flex items-center justify-center text-slate-600 text-[10px] md:text-xs px-3 text-center">
+              Clique em REC para visualizar
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-[10px] md:text-xs text-slate-400 w-8 md:w-10">Nível</span>
+            <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div id="micVizMeter"
+                class="h-full bg-gradient-to-r from-emerald-500 via-yellow-400 to-red-500 transition-[width] duration-75"
+                style="width: 0%"></div>
+            </div>
+            <span id="micVizPeak" class="text-[10px] md:text-xs font-mono text-slate-400 w-12 md:w-16 text-right">-∞
+              dB</span>
+          </div>
         </div>
-      </div>
-
-      <!-- Medidor de volume -->
-      <div class="mt-3 flex items-center gap-3">
-        <span class="text-xs text-slate-400 w-12">Nível</span>
-        <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
-          <div id="vizMeter" class="h-full bg-gradient-to-r from-emerald-500 via-yellow-400 to-red-500 transition-[width] duration-75"
-               style="width: 0%"></div>
-        </div>
-        <span id="vizPeak" class="text-xs font-mono text-slate-400 w-20 text-right">-∞ dB</span>
-      </div>
-    </section>
-
-    <!-- Player -->
-    <section class="bg-slate-900 rounded-2xl p-5 border border-slate-800">
-      <h2 class="text-lg font-semibold mb-3">3. Player</h2>
-      <audio id="player" controls preload="metadata" class="w-full"></audio>
-      <p id="currentFile" class="text-xs text-slate-500 mt-2">Nenhum áudio carregado</p>
-
-      <!-- Waveform estática do arquivo carregado -->
-      <div class="mt-3">
-        <div class="flex items-center justify-between mb-1">
-          <span class="text-xs text-slate-400">Waveform do arquivo</span>
-          <span id="waveformInfo" class="text-xs text-slate-500"></span>
-        </div>
-        <canvas id="waveformCanvas" class="w-full block bg-slate-950 rounded-lg border border-slate-800" height="80"></canvas>
-      </div>
-    </section>
-
-    <!-- Browser de arquivos -->
-    <section class="bg-slate-900 rounded-2xl p-5 border border-slate-800">
-      <h2 class="text-lg font-semibold mb-3">4. Carregar áudio (.mp3, .wav, .ogg, .m4a...)</h2>
-      <div class="flex gap-2 mb-3">
-        <input id="browsePath" type="text"
-               class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"
-               placeholder="/home/usuario/Music" />
-        <button id="btnBrowseGo"
-                class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm">Ir</button>
-        <button id="btnBrowseUp"
-                class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm">⬆️</button>
-      </div>
-      <div id="fileList" class="max-h-64 overflow-y-auto border border-slate-800 rounded-lg divide-y divide-slate-800">
-        <p class="p-3 text-sm text-slate-500">Digite um caminho ou clique em ⬆️ para começar em ~</p>
       </div>
     </section>
   </div>
 
   <!-- Modal de seleção de pasta -->
-  <div id="folderModal" class="fixed inset-0 bg-black/70 hidden items-center justify-center p-4 z-50">
-    <div class="bg-slate-900 rounded-2xl border border-slate-700 w-full max-w-2xl max-h-[80vh] flex flex-col">
-      <div class="p-4 border-b border-slate-800 flex items-center gap-2">
+  <div id="folderModal" class="fixed inset-0 bg-black/70 hidden items-center justify-center p-3 md:p-4 z-50">
+    <div
+      class="bg-slate-900 rounded-xl md:rounded-2xl border border-slate-700 w-full max-w-2xl max-h-[90vh] md:max-h-[80vh] flex flex-col">
+      <div class="p-3 md:p-4 border-b border-slate-800 flex items-center gap-2">
         <input id="modalPath" type="text"
-               class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
-        <button id="modalUp" class="px-3 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm">⬆️</button>
+          class="flex-1 min-w-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+        <button id="modalUp"
+          class="px-3 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm whitespace-nowrap">⬆️</button>
       </div>
       <div id="modalList" class="flex-1 overflow-y-auto p-2 space-y-1"></div>
-      <div class="p-4 border-t border-slate-800 flex justify-end gap-2">
+      <div class="p-3 md:p-4 border-t border-slate-800 flex justify-end gap-2 flex-wrap">
         <button id="modalCancel" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm">Cancelar</button>
-        <button id="modalSelect" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded-lg text-sm font-semibold">Selecionar esta pasta</button>
+        <button id="modalSelect"
+          class="px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded-lg text-sm font-semibold">Selecionar esta
+          pasta</button>
       </div>
     </div>
   </div>
 
-  <script src="app.js"></script>
+  <script type="module" src="js/app.js"></script>
 </body>
+
 </html>
