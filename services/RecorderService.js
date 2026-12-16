@@ -92,7 +92,20 @@ export class RecorderService {
       err.status = 400;
       throw err;
     }
-    this.ffmpegProc.kill("SIGINT");
+
+    // Encerramento gracioso cross-platform: 'q' no stdin do ffmpeg
+    // (SIGINT funciona no Linux, mas no Windows trunca o arquivo)
+    try {
+      if (this.ffmpegProc.stdin && !this.ffmpegProc.stdin.destroyed) {
+        this.ffmpegProc.stdin.write("q");
+        this.ffmpegProc.stdin.end();
+      } else {
+        this.ffmpegProc.kill("SIGINT");
+      }
+    } catch {
+      try { this.ffmpegProc.kill("SIGINT"); } catch {}
+    }
+
     const out = this.currentOutput;
     this.ffmpegProc = null;
     this.currentOutput = null;
