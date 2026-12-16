@@ -4,16 +4,13 @@
 }
 
 @keyframes pulse {
-  0%, 100% {
-    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
-  }
-  50% {
-    box-shadow: 0 0 0 12px rgba(239, 68, 68, 0);
-  }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+  50%      { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
 }
 
-/* Canvas responsivo: mantém nitidez em telas HiDPI via JS (devicePixelRatio) */
-#vizCanvas,
+/* Canvas responsivos: mantém nitidez em telas HiDPI via JS (devicePixelRatio) */
+#systemVizCanvas,
+#micVizCanvas,
 #waveformCanvas {
   display: block;
   width: 100%;
