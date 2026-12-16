@@ -165,6 +165,133 @@ Recarregue `http://localhost:3131` e abra o DevTools (F12 → Console):
 
 Você deve ver `SystemAudio` na lista.
 
+### 4. Rodar como serviço (systemd) — auto-start no boot
+
+Para o app subir automaticamente ao ligar o PC (sem precisar rodar `npm start`), configure um **serviço systemd de usuário**. Isso preserva o acesso ao áudio (PipeWire/PulseAudio do seu usuário) e ao `localStorage` do navegador.
+
+#### 4.1. Descubra o caminho absoluto do `node`
+
+```bash
+which node
+# ex.: /usr/bin/node
+# ou, se usa nvm: /home/usuario/.nvm/versions/node/v22.11.0/bin/node
+```
+
+Guarde esse caminho — vai no `ExecStart`.
+
+> ⚠️ **Se você usa `nvm` / `fnm` / `asdf`**: o `ExecStart` precisa do caminho completo do `node` da versão ativa. Não use `node` "puro" no `ExecStart` — o systemd não carrega o `.bashrc`/`.zshrc` e não encontra o `node` do nvm.
+
+#### 4.2. Crie o unit file
+
+```bash
+mkdir -p ~/.config/systemd/user
+
+cat > ~/.config/systemd/user/audio-recorder.service <<EOF
+[Unit]
+Description=Audio Recorder (local web app)
+After=pipewire-pulse.service pulseaudio.service
+Wants=pipewire-pulse.service
+
+[Service]
+Type=simple
+WorkingDirectory=$HOME/audio-rec
+ExecStart=$(which node) server.js
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+EOF
+```
+
+Ajuste o `WorkingDirectory` para o caminho real do projeto. O `After=` é uma **dependência fraca** — se `pipewire-pulse.service` não existir (sistema com PulseAudio clássico), o systemd apenas avisa e continua; o `pulseaudio.service` é tentado como alternativa.
+
+#### 4.3. Recarregue e ative
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now audio-recorder
+```
+
+`enable` registra o serviço em `default.target` (sobe no **login** do usuário). `--now` inicia imediatamente.
+
+#### 4.4. Iniciar no **boot** (não só no login)
+
+Por padrão, serviços `--user` só sobem depois que o usuário faz login. Para subir já no boot (como um serviço de sistema), habilite o **linger**:
+
+```bash
+loginctl enable-linger $USER
+```
+
+Sem linger:
+- Serviço sobe quando o usuário loga → se ninguém logar, o servidor não sobe.
+
+Com linger:
+- Serviço sobe no boot, independente de login → a interface fica acessível em `http://localhost:3131` assim que o sistema terminar de iniciar.
+
+Para desabilitar:
+
+```bash
+loginctl disable-linger $USER
+```
+
+#### 4.5. Verificar
+
+```bash
+systemctl --user status audio-recorder
+# Active: active (running)
+
+# Logs em tempo real
+journalctl --user -u audio-recorder -f
+
+# Testar a API
+curl http://localhost:3131/api/devices
+```
+
+#### 4.6. Gerenciar o serviço
+
+```bash
+# Parar
+systemctl --user stop audio-recorder
+
+# Iniciar
+systemctl --user start audio-recorder
+
+# Reiniciar (após alterar arquivos)
+systemctl --user restart audio-recorder
+
+# Desabilitar auto-start
+systemctl --user disable audio-recorder
+
+# Ver logs
+journalctl --user -u audio-recorder -n 100 --no-pager
+```
+
+> **Navegador no boot**: assim como no Windows, o `open("http://localhost:3131")` do `server.js` pode falhar quando o serviço sobe antes do desktop (o `xdg-open` precisa de `$DISPLAY` ou `$WAYLAND_DISPLAY`). O `.catch(() => {})` engole o erro — o servidor sobe, mas o navegador **não** abre sozinho. O usuário precisa abrir `http://localhost:3131` manualmente (ou você cria um atalho no `~/.config/autostart/`).
+>
+> **Atalho de autostart do navegador (opcional)** — abre o Chrome/Chromium na URL quando o usuário loga:
+>
+> ```bash
+> mkdir -p ~/.config/autostart
+> cat > ~/.config/autostart/audio-recorder-browser.desktop <<'EOF'
+> [Desktop Entry]
+> Type=Application
+> Name=Audio Recorder (browser)
+> Exec=xdg-open http://localhost:3131
+> X-GNOME-Autostart-enabled=true
+> EOF
+> ```
+
+#### 4.7. Desinstalar o serviço
+
+```bash
+systemctl --user disable --now audio-recorder
+rm ~/.config/systemd/user/audio-recorder.service
+systemctl --user daemon-reload
+
+# (Opcional) desabilitar linger
+loginctl disable-linger $USER
+```
 ---
 
 ## Instalação no Windows
