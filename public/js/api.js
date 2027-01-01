@@ -39,4 +39,24 @@ export class Api {
   async deleteFile(path) {
     await fetch(`/api/file?path=${encodeURIComponent(path)}`, { method: "DELETE" });
   }
+
+  // ---- NOVOS: Whisper ----
+
+  async transcribe(payload) {
+    const res = await fetch("/api/transcribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const { error } = await res.json().catch(() => ({}));
+      throw new Error(error || `HTTP ${res.status}`);
+    }
+    return res.json();
+  }
+
+  async transcribeState() {
+    const res = await fetch("/api/transcribe/state");
+    return res.json();
+  }
 }
